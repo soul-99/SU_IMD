@@ -35,10 +35,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+// Keys Android 17 guards with MANAGE_DEBUGGING (writes) and may redact (reads).
+private val DEBUG_KEYS = setOf("adb_enabled", "adb_wifi_enabled", "development_settings_enabled")
+
 internal class DefaultSecureSettingsWrapper @Inject constructor(
     @param:Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,
     private val writeSecureSettingsMonitor: WriteSecureSettingsMonitor,
+    private val shizukuSettingsWriter: com.android.geto.framework.shizuku.ShizukuSettingsWriter,
 ) : SecureSettingsWrapper {
 
     private val contentResolver = context.contentResolver
@@ -101,6 +105,12 @@ internal class DefaultSecureSettingsWrapper @Inject constructor(
 
             written
         } catch (securityException: SecurityException) {
+            // Android 17: debugging keys need MANAGE_DEBUGGING; retry as the adb shell via Shizuku.
+            val namespace = when (settingType) { SYSTEM -> "system"; SECURE -> "secure"; GLOBAL -> "global" }
+            if (shizukuSettingsWriter.put(namespace, key, value)) {
+                Diagnostics.log(tag = "write", message = "$settingType.$key = $value -> ok (shizuku)")
+                return@withContext true
+            }
             // Before the rethrow, so the line exists whatever the use case above decides to
             // do with the exception - and so a run that ends in NoPermission names the key
             // it died on rather than only the fact that it died.
@@ -118,6 +128,10 @@ internal class DefaultSecureSettingsWrapper @Inject constructor(
     ): String? = withContext(ioDispatcher) {
         // Deliberately not getSecureSettings().find { }: that queries the whole table
         // through a cursor, and this runs once per setting every time a profile is applied.
+        if (key in DEBUG_KEYS) {
+            val namespace = when (settingType) { SYSTEM -> "system"; SECURE -> "secure"; GLOBAL -> "global" }
+            shizukuSettingsWriter.get(namespace, key)?.let { return@withContext it }
+        }
         runCatching {
             when (settingType) {
                 SYSTEM -> Settings.System.getString(contentResolver, key)
