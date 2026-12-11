@@ -25,3 +25,15 @@ diff.png
 # org.json for tools/host-tests/run.sh — a local download, never committed: F-Droid's scanner
 # rejects binary jars in the source tree.
 /tools/host-tests/lib/
+# Build output, packages and IDE state. Only the shared inspection profile stays tracked.
+build/
+*.apk
+*.aab
+/.idea/*
+!/.idea/inspectionProfiles/
+# Working-session files in design/ stay local, never committed. The icon pipeline is tracked.
+/design/_*.py
+/design/preview_*.py
+/design/template_*.html
+/design/translations_*/
+/design/icons-from-author/

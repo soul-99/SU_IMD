@@ -16,8 +16,6 @@ the PNG comes out 2400 px wide -- the same width as the poster it replaces.
 Requirements
 ------------
     pip install playwright && playwright install chromium
-    (in the Anthropic sandbox chromium is pre-installed at
-     PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers -- do NOT run `playwright install`)
 
 Fonts
 -----

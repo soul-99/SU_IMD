@@ -69,8 +69,7 @@
     <!-- ============================ r3: the Shizuku section ============================ -->
 
     <!-- The master switch above everything in the Shizuku section. RECOMMENDED... is drawn
-      entirely bold, which is how the author wrote it. manage_shizuku_blocked is Claude's
-      sentence, not the author's - he has been told. -->
+      entirely bold, which is how the author wrote it. -->
     <string name="manage_shizuku">Manage Shizuku</string>
     <string name="manage_shizuku_recommended">RECOMMENDED ON if you use Shizuku</string>
     <string name="manage_shizuku_blocked">Please fill in all the fields below first.</string>
