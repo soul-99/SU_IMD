@@ -22,9 +22,6 @@ import com.android.geto.domain.common.dispatcher.Dispatcher
 import com.android.geto.domain.common.dispatcher.GetoDispatchers.IO
 import com.android.geto.domain.framework.AssetManagerWrapper
 import com.android.geto.domain.model.AppSettingTemplate
-import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -35,8 +32,6 @@ internal class DefaultAssetManagerWrapper @Inject constructor(
     @param:Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,
 ) : AssetManagerWrapper {
-    private val appSettingsType = object : TypeToken<List<AppSettingTemplate>>() {}.type
-
     var appSettingTemplatesJson = "AppSettingTemplates.json"
 
     override suspend fun getAppSettingTemplates(): List<AppSettingTemplate> = withContext(ioDispatcher) {
@@ -49,10 +44,7 @@ internal class DefaultAssetManagerWrapper @Inject constructor(
             null
         }
 
-        try {
-            Gson().fromJson(jsonString, appSettingsType) ?: emptyList()
-        } catch (_: JsonSyntaxException) {
-            emptyList()
-        }
+        // r32a: parsed with org.json — AppSettingTemplateParser.kt says why, and what it replaced.
+        jsonString?.let(::parseAppSettingTemplates) ?: emptyList()
     }
 }

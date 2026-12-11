@@ -18,7 +18,6 @@ androidxUiAutomator = "2.4.0"
 androidxTest = "1.7.0"
 androidxTestExt = "1.3.0"
 coil = "2.6.0"
-gson = "2.11.0"
 hilt = "2.59.2"
 javaxInject = "1"
 junit4 = "4.13.2"
@@ -63,7 +62,6 @@ androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "
 androidx-test-ext-junit-ktx = { group = "androidx.test.ext", name = "junit-ktx", version.ref = "androidxTestExt" }
 coil-kt-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 dagger-compiler = { group = "com.google.dagger", name = "dagger-compiler", version.ref = "hilt" }
-gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }

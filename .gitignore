@@ -22,3 +22,6 @@ __pycache__/
 *.pyc
 rebuilt.png
 diff.png
+# org.json for tools/host-tests/run.sh — a local download, never committed: F-Droid's scanner
+# rejects binary jars in the source tree.
+/tools/host-tests/lib/

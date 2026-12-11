@@ -26,7 +26,6 @@ android {
 }
 
 dependencies {
-    implementation(libs.gson)
     implementation(projects.domain.common)
     implementation(projects.domain.framework)
 }

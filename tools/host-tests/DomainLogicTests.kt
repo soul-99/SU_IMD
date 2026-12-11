@@ -91,6 +91,7 @@ import com.android.geto.domain.model.overlayBlockReasons
 import com.android.geto.domain.model.overlayManageableInManager
 import com.android.geto.domain.model.withoutOverlayWhenUnmanaged
 import com.android.geto.domain.model.withoutShizukuWhenNoIntents
+import com.android.geto.framework.assetmanager.parseAppSettingTemplates
 
 private var passed = 0
 private val failures = mutableListOf<String>()
@@ -3675,6 +3676,7 @@ fun main() {
     firstOwnerTests()
     locationTargetTests()
     hideGateTests()
+    appSettingTemplateParserTests()
 
     println("passed: $passed")
 
@@ -4211,4 +4213,155 @@ private fun hideGateTests() {
         true,
         noAccessibility.effectiveRevertDefaults[ManualRevertTarget.AccessibilityServices],
     )
+}
+
+// ---------------------------------------------------------------------------------
+// r32a - the template asset, parsed with org.json instead of Gson
+// ---------------------------------------------------------------------------------
+
+/**
+ * The Setting template dialog crashed every release build of v3: Gson, stripped by R8, returned
+ * `LinkedTreeMap`s instead of templates. The crash itself only exists under R8, so no host test
+ * can reproduce it — what these pin is the replacement parser's behaviour.
+ *
+ * ⚠ These run against the reference org.json (tools/host-tests/lib/json.jar), not Android's.
+ * The two differ in corners — Android's `getString` turns a number into text where the
+ * reference one throws, and turns JSON null into the string "null" — so the parser asks
+ * `isNull` before `getString` to give the same answer on both. Two cases below are marked:
+ * they pin the right answer, but only a device build can show the Android-only failure.
+ */
+private fun appSettingTemplateParserTests() {
+    // 1. The real asset, read off disk — the six templates the app ships.
+    val root = System.getenv("IMD_ROOT")
+
+    check("IMD_ROOT is set by run.sh", root != null)
+
+    if (root != null) {
+        val asset = java.io.File(root, "framework/asset-manager/src/main/assets/AppSettingTemplates.json")
+        val shipped = parseAppSettingTemplates(asset.readText())
+
+        checkEquals(
+            "the shipped asset gives six templates, in file order",
+            listOf(
+                "development_settings_enabled",
+                "adb_enabled",
+                "adb_wifi_enabled",
+                "accessibility_enabled",
+                "op_system_alert_window",
+                "shizuku_service",
+            ),
+            shipped.map { it.key },
+        )
+        checkEquals(
+            "with their setting types",
+            listOf(
+                SettingType.GLOBAL,
+                SettingType.GLOBAL,
+                SettingType.GLOBAL,
+                SettingType.SECURE,
+                SettingType.SECURE,
+                SettingType.SECURE,
+            ),
+            shipped.map { it.settingType },
+        )
+        // ⚠ null, not "" — four of the six have no description key at all.
+        checkEquals(
+            "descriptions are null where the asset has none",
+            listOf(null, null, null, null, "needs Shizuku service", "using stop intent"),
+            shipped.map { it.description },
+        )
+        checkEquals(
+            "the first template, field for field",
+            AppSettingTemplate(
+                settingType = SettingType.GLOBAL,
+                label = "Hide Developer Options",
+                description = null,
+                key = "development_settings_enabled",
+                valueOnLaunch = "0",
+                valueOnRevert = "1",
+            ),
+            shipped.firstOrNull(),
+        )
+        check(
+            "every shipped template launches with 0 and reverts with 1",
+            shipped.all { it.valueOnLaunch == "0" && it.valueOnRevert == "1" },
+        )
+    }
+
+    // 2. A whole file that is not a JSON array gives nothing — silent, as Gson's version was.
+    checkEquals("an empty string gives no templates", 0, parseAppSettingTemplates("").size)
+    checkEquals("truncated JSON gives no templates", 0, parseAppSettingTemplates("[{\"key\":").size)
+    checkEquals("an object instead of an array gives no templates", 0, parseAppSettingTemplates("{}").size)
+    checkEquals("an empty array gives no templates", 0, parseAppSettingTemplates("[]").size)
+
+    fun entry(
+        settingType: String? = "\"GLOBAL\"",
+        label: String? = "\"L\"",
+        description: String? = null,
+        key: String = "k",
+    ): String = buildList {
+        if (settingType != null) add("\"settingType\": $settingType")
+        if (label != null) add("\"label\": $label")
+        if (description != null) add("\"description\": $description")
+        add("\"key\": \"$key\"")
+        add("\"valueOnLaunch\": \"0\"")
+        add("\"valueOnRevert\": \"1\"")
+    }.joinToString(prefix = "{", postfix = "}")
+
+    fun keysOf(vararg entries: String): List<String> =
+        parseAppSettingTemplates(entries.joinToString(prefix = "[", postfix = "]")).map { it.key }
+
+    // 3. One bad entry is skipped on its own; the ones around it survive (the author's call, r32a).
+    checkEquals(
+        "an unrecognised settingType skips only that entry",
+        listOf("before", "after"),
+        keysOf(entry(key = "before"), entry(settingType = "\"BOGUS\"", key = "bad"), entry(key = "after")),
+    )
+    checkEquals(
+        "settingType is matched by exact constant name",
+        listOf("upper"),
+        keysOf(entry(settingType = "\"global\"", key = "lower"), entry(key = "upper")),
+    )
+    checkEquals(
+        "all three real setting types parse",
+        listOf(SettingType.SYSTEM, SettingType.SECURE, SettingType.GLOBAL),
+        parseAppSettingTemplates(
+            listOf("SYSTEM", "SECURE", "GLOBAL")
+                .joinToString(prefix = "[", postfix = "]") { entry(settingType = "\"$it\"") },
+        ).map { it.settingType },
+    )
+    checkEquals(
+        "a missing settingType skips the entry",
+        listOf("ok"),
+        keysOf(entry(settingType = null, key = "bad"), entry(key = "ok")),
+    )
+    checkEquals(
+        "a missing label skips the entry",
+        listOf("ok"),
+        keysOf(entry(label = null, key = "bad"), entry(key = "ok")),
+    )
+    // ⚠ On Android a bare getString would make this a template labelled "null". The reference
+    //   org.json throws instead, so this pins the result but cannot catch that regression here;
+    //   stringOrNull's isNull guard is what protects the device.
+    checkEquals(
+        "a null label skips the entry",
+        listOf("ok"),
+        keysOf(entry(label = "null", key = "bad"), entry(key = "ok")),
+    )
+    checkEquals(
+        "an element that is not an object is skipped",
+        listOf("ok"),
+        parseAppSettingTemplates("[42, \"text\", null, ${entry(key = "ok")}]").map { it.key },
+    )
+
+    // 4. description: null whenever there is nothing to print.
+    fun descriptionOf(description: String?): String? =
+        parseAppSettingTemplates("[${entry(description = description)}]").single().description
+
+    checkEquals("an absent description is null", null, descriptionOf(null))
+    checkEquals("an empty description is null, not \"\"", null, descriptionOf("\"\""))
+    // ⚠ The case §4's optString(...).takeIf { it.isNotEmpty() } gets wrong on Android ("null").
+    //   The reference org.json returns "" here, so this cannot catch that regression either.
+    checkEquals("a JSON-null description is null, not \"null\"", null, descriptionOf("null"))
+    checkEquals("a present description is kept verbatim", "needs  x ", descriptionOf("\"needs  x \""))
 }
