@@ -4,7 +4,8 @@
   ~
   ~ Licensed under the GNU General Public License v3.0. See LICENSE.
   -->
-<manifest xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
       The generator drives the app from outside its own process, so it needs to see what is
