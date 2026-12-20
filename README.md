@@ -2,7 +2,7 @@
 
 <sub>Supercharged fork of [Geto](https://github.com/JackEblan/Geto)</sub>
 
-⚠️⚠️⚠️**UPDATE NOTICE: next update scheduled mid November to mid December. 
+⚠️⚠️⚠️**UPDATE NOTICE: next update delayed to mid January due to Android 17 qpr2 updated permission restrictions. 
 Kindly flag issues (github issues) and feature requests (on github discussion or r/su_imd subreddit)**
 
 <p>
